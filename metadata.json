@@ -1,0 +1,6 @@
+{
+  "name": "Niamké Market",
+  "description": "Marketplace mobile pour acheter et vendre des produits et articles en toute simplicité.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

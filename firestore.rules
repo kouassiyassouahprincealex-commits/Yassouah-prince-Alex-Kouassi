@@ -1,0 +1,196 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['MODE', 'ELECTRONIQUE', 'MAISON', 'BEAUTE', 'ARTISANAT', 'ALIMENTATION', 'AUTRES'];
+    }
+
+    function isValidCondition(cond) {
+      return cond in ['NEUF', 'COMME_NEUF', 'BON_ETAT'];
+    }
+
+    function isValidProductStatus(st) {
+      return st in ['AVAILABLE', 'SOLD'];
+    }
+
+    function isValidOrderStatus(st) {
+      return st in ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidProduct(data) {
+      return data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 60 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 600 &&
+             data.category is string && isValidCategory(data.category) &&
+             data.condition is string && isValidCondition(data.condition) &&
+             data.price is int && data.price >= 1 && data.price <= 100000000 &&
+             data.stock is int && data.stock >= 0 && data.stock <= 9999 &&
+             data.status is string && isValidProductStatus(data.status) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 60)) &&
+             (!('imageBase64' in data) || (data.imageBase64 is string && data.imageBase64.size() <= 150000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.buyerId is string && data.buyerId.size() >= 1 && data.buyerId.size() <= 128 &&
+             data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 60 &&
+             data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.buyerId != data.sellerId &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 60 &&
+             data.productId is string && isValidId(data.productId) &&
+             data.productTitle is string && data.productTitle.size() >= 3 && data.productTitle.size() <= 80 &&
+             data.unitPrice is int && data.unitPrice >= 1 && data.unitPrice <= 100000000 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 99 &&
+             data.totalPrice is int && data.totalPrice == data.unitPrice * data.quantity &&
+             data.deliveryAddress is string && data.deliveryAddress.size() >= 3 && data.deliveryAddress.size() <= 150 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.status is string && isValidOrderStatus(data.status) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOrderTransition(oldStatus, newStatus, isBuyer, isSeller) {
+      return (isBuyer && oldStatus == 'PENDING' && newStatus == 'CANCELLED') ||
+             (isSeller && oldStatus == 'PENDING' && (newStatus == 'CONFIRMED' || newStatus == 'CANCELLED')) ||
+             (isSeller && oldStatus == 'CONFIRMED' && (newStatus == 'SHIPPED' || newStatus == 'CANCELLED')) ||
+             (isSeller && oldStatus == 'SHIPPED' && newStatus == 'DELIVERED');
+    }
+
+    // --- Collection: /products/{productId} ---
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) &&
+                    (existing().status == 'AVAILABLE' || existing().sellerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'AVAILABLE' || resource.data.sellerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(productId) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().status == 'AVAILABLE' &&
+                       incoming().stock >= 1 &&
+                       incoming().keys().hasAll([
+                         'sellerId', 'sellerName', 'title', 'description',
+                         'category', 'condition', 'price', 'stock',
+                         'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'sellerId', 'sellerName', 'title', 'description',
+                         'category', 'condition', 'price', 'stock',
+                         'location', 'imageBase64', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidProduct(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       existing().sellerId == request.auth.uid &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'sellerName', 'title', 'description', 'category', 'condition',
+                         'price', 'stock', 'location', 'imageBase64', 'status', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(productId) &&
+                       existing().sellerId == request.auth.uid;
+    }
+
+    // --- Collection: /orders/{orderId} ---
+    match /orders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll([
+                         'buyerId', 'buyerName', 'sellerId', 'sellerName',
+                         'productId', 'productTitle', 'unitPrice', 'quantity',
+                         'totalPrice', 'deliveryAddress', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'buyerId', 'buyerName', 'sellerId', 'sellerName',
+                         'productId', 'productTitle', 'unitPrice', 'quantity',
+                         'totalPrice', 'deliveryAddress', 'note', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidOrder(incoming()) &&
+                       exists(/databases/$(database)/documents/products/$(incoming().productId)) &&
+                       get(/databases/$(database)/documents/products/$(incoming().productId)).data.sellerId == incoming().sellerId &&
+                       get(/databases/$(database)/documents/products/$(incoming().productId)).data.status == 'AVAILABLE' &&
+                       get(/databases/$(database)/documents/products/$(incoming().productId)).data.price == incoming().unitPrice;
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       existing().status != 'DELIVERED' &&
+                       existing().status != 'CANCELLED' &&
+                       incoming().buyerId == existing().buyerId &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().productId == existing().productId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       isValidOrderTransition(
+                         existing().status,
+                         incoming().status,
+                         existing().buyerId == request.auth.uid,
+                         existing().sellerId == request.auth.uid
+                       );
+
+      allow delete: if false;
+    }
+
+    // --- Subcollection: /users/{userId}/favorites/{productId} ---
+    match /users/{userId}/favorites/{productId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(productId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       isValidId(productId) &&
+                       incoming().productId == productId &&
+                       incoming().keys().hasAll(['productId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['productId', 'createdAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       exists(/databases/$(database)/documents/products/$(productId));
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(productId);
+    }
+  }
+}

@@ -1,0 +1,55 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Warm Terracotta, Deep Emerald & Sunlit Sand palette for Niamké Market
+val TerracottaPrimary = Color(0xFFB84A27)
+val TerracottaDark = Color(0xFFFFB59D)
+val OnTerracotta = Color(0xFFFFFFFF)
+val OnTerracottaDark = Color(0xFF5F1600)
+val TerracottaContainer = Color(0xFFFFDBD0)
+val OnTerracottaContainer = Color(0xFF3B0900)
+val TerracottaContainerDark = Color(0xFF8C2F12)
+val OnTerracottaContainerDark = Color(0xFFFFDBD0)
+
+val EmeraldSecondary = Color(0xFF1B6B52)
+val EmeraldSecondaryDark = Color(0xFF89D6B8)
+val OnEmerald = Color(0xFFFFFFFF)
+val OnEmeraldDark = Color(0xFF003828)
+val EmeraldContainer = Color(0xFFA5F2D4)
+val OnEmeraldContainer = Color(0xFF002116)
+val EmeraldContainerDark = Color(0xFF00513B)
+val OnEmeraldContainerDark = Color(0xFFA5F2D4)
+
+val OchreTertiary = Color(0xFF8C5A00)
+val OchreTertiaryDark = Color(0xFFFFBA4C)
+val OnOchre = Color(0xFFFFFFFF)
+val OnOchreDark = Color(0xFF4A2E00)
+val OchreContainer = Color(0xFFFFDDB0)
+val OnOchreContainer = Color(0xFF2D1900)
+val OchreContainerDark = Color(0xFF6A4200)
+val OnOchreContainerDark = Color(0xFFFFDDB0)
+
+val WarmBackgroundLight = Color(0xFFFBF7F2)
+val WarmSurfaceLight = Color(0xFFFBF7F2)
+val WarmSurfaceContainerLowLight = Color(0xFFF5EFE8)
+val WarmSurfaceContainerLight = Color(0xFFEFE7DE)
+val WarmSurfaceContainerHighLight = Color(0xFFE9DFD4)
+val WarmOnBackgroundLight = Color(0xFF1E1612)
+val WarmOnSurfaceVariantLight = Color(0xFF53433D)
+val WarmOutlineLight = Color(0xFF85736C)
+val WarmOutlineVariantLight = Color(0xFFD8C2BA)
+
+val WarmBackgroundDark = Color(0xFF17120F)
+val WarmSurfaceDark = Color(0xFF17120F)
+val WarmSurfaceContainerLowDark = Color(0xFF201A16)
+val WarmSurfaceContainerDark = Color(0xFF251E1A)
+val WarmSurfaceContainerHighDark = Color(0xFF302823)
+val WarmOnBackgroundDark = Color(0xFFEDE0D9)
+val WarmOnSurfaceVariantDark = Color(0xFFD8C2BA)
+val WarmOutlineDark = Color(0xFFA08D86)
+val WarmOutlineVariantDark = Color(0xFF53433D)
+
+val ErrorRed = Color(0xFFBA1A1A)
+val ErrorContainerLight = Color(0xFFFFDAD6)
+val OnErrorContainerLight = Color(0xFF410002)
